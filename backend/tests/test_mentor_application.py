@@ -43,7 +43,7 @@ def _complete(client, headers):
     }, headers=headers)
     _upload(client, headers, "photo", "me.png", b"\x89PNG", "image/png")
     _upload(client, headers, "cv")
-    _upload(client, headers, "credential")
+    _upload(client, headers, "degree-certificate")
 
 
 def test_quick_start_rejects_below_phd(client, outbox):
@@ -55,7 +55,7 @@ def test_full_pipeline_to_live(client, outbox):
     headers = _start(client, outbox)
     app_ = client.get(BASE, headers=headers).json
     assert app_["verificationStatus"] == "started" and app_["hasPassword"] is True
-    assert {"photo", "cv", "credential", "bio"} <= set(app_["missing"])
+    assert {"photo", "cv", "degreeCertificate", "bio"} <= set(app_["missing"])
     # Nothing about projects/research can be written before approval.
     client.patch(BASE, json={"projectIdea": {"title": "Sneaky"}}, headers=headers)
     assert "projectIdea" not in client.get(BASE, headers=headers).json
@@ -84,7 +84,7 @@ def test_full_pipeline_to_live(client, outbox):
     admin = login(client, "admin@example.com")
     # Admin sees private documents through signed links.
     detail = next(t for t in client.get("/api/admin/teachers", headers=admin).json if t["id"] == uid)
-    assert "sig=" in detail["cvURL"] and "sig=" in detail["credentialURL"]
+    assert "sig=" in detail["cvURL"] and "sig=" in detail["degreeCertificateURL"]
 
     # Request changes -> mentor edits and resubmits.
     client.post(f"/api/admin/teachers/{uid}/request-changes", json={"note": "Please upload a clearer CV."}, headers=admin)
@@ -174,3 +174,23 @@ def test_background_check_note_is_admin_only(client):
     teacher.backgroundCheckNote = "internal"
     db.session.commit()
     assert "backgroundCheckNote" not in client.get(BASE, headers=login(client, "t@example.com")).json
+
+
+def test_phd_student_needs_university_email_transcript_and_cv(client, outbox):
+    headers = _start(client, outbox, email="stu@example.com", role="phd_student")
+    missing = client.get(BASE, headers=headers).json["missing"]
+    assert {"universityEmail", "transcript", "cv"} <= set(missing)
+    assert "degreeCertificate" not in missing
+    # A PhD certificate doesn't stand in for a student's transcript.
+    _upload(client, headers, "degree-certificate")
+    _upload(client, headers, "transcript")
+    _upload(client, headers, "cv")
+    missing = client.get(BASE, headers=headers).json["missing"]
+    assert "transcript" not in missing and "cv" not in missing
+    assert "universityEmail" in missing
+    # Verifying the university email clears the last credential item.
+    client.post(f"{BASE}/university-email", json={"email": "stu@uni.edu"}, headers=headers)
+    token = re.search(r"token=([0-9a-f]+)", outbox[-1].html).group(1)
+    uid = client.get(BASE, headers=headers).json["id"]
+    client.post("/api/teachers/verify-work-email", json={"uid": uid, "token": token})
+    assert "universityEmail" not in client.get(BASE, headers=headers).json["missing"]

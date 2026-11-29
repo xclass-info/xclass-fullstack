@@ -76,10 +76,17 @@ def missing_items(teacher):
         missing.append("bio")
     if not teacher.photoURL:
         missing.append("photo")
+    # PhD students: a verified university email and a transcript.
+    # Everyone else already holds a PhD: their PhD certificate.
+    if teacher.mentorType == "phd_student":
+        if not teacher.workEmailVerified:
+            missing.append("universityEmail")
+        if not teacher.transcriptURL:
+            missing.append("transcript")
+    elif not teacher.degreeCertificateURL:
+        missing.append("degreeCertificate")
     if not teacher.cvURL:
         missing.append("cv")
-    if not (teacher.workEmailVerified or teacher.credentialURL):
-        missing.append("credential")
     if teacher.workAuthorized is None:
         missing.append("workAuthorized")
     return missing
@@ -221,10 +228,16 @@ def upload_cv():
     return _upload("cvURL", lambda t: f"mentor-documents/{t.id}", allow_pdf=True)
 
 
-@bp.post("/credential")
+@bp.post("/transcript")
 @limiter.limit("20 per minute")
-def upload_credential():
-    return _upload("credentialURL", lambda t: f"mentor-documents/{t.id}", allow_pdf=True)
+def upload_transcript():
+    return _upload("transcriptURL", lambda t: f"mentor-documents/{t.id}", allow_pdf=True)
+
+
+@bp.post("/degree-certificate")
+@limiter.limit("20 per minute")
+def upload_degree_certificate():
+    return _upload("degreeCertificateURL", lambda t: f"mentor-documents/{t.id}", allow_pdf=True)
 
 
 @bp.post("/university-email")

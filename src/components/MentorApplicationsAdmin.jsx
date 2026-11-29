@@ -193,8 +193,10 @@ function ApplicantDetail({ m, onClose }) {
         <Row label='University email'>
           {m.workEmail ? `${m.workEmail} ${m.workEmailVerified ? "✓ verified" : "(not verified yet)"}` : null}
         </Row>
-        <Row label='Proof document'><FileLink url={m.credentialURL} /></Row>
-        <Row label='CV'><FileLink url={m.cvURL} /></Row>
+        <Row label='Transcript'><FileLink url={m.transcriptURL} /></Row>
+        <Row label='PhD certificate'><FileLink url={m.degreeCertificateURL} /></Row>
+        {m.credentialURL && <Row label='Proof document (older form)'><FileLink url={m.credentialURL} /></Row>}
+        <Row label='CV / resume'><FileLink url={m.cvURL} /></Row>
         <Row label='US work authorization'>{m.workAuthorized == null ? null : m.workAuthorized ? "Yes" : "No"}</Row>
 
         <h4 style={{ margin: "22px 0 6px" }}>History</h4>

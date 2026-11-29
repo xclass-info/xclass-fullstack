@@ -17,7 +17,7 @@ const MIN_BIO_CHARS = 100;
 
 const STEPS = [
   { title: "Your profile", fields: ["name", "mentorType", "degree", "university", "researchArea", "bio", "photo"] },
-  { title: "Credentials", fields: ["credential", "cv"] },
+  { title: "Credentials", fields: ["universityEmail", "transcript", "degreeCertificate", "cv"] },
   { title: "Review & submit", fields: ["workAuthorized"] },
 ];
 
@@ -29,13 +29,19 @@ const MISSING_LABELS = {
   researchArea: "Field of research",
   bio: `A bio of at least ${MIN_BIO_CHARS} characters`,
   photo: "A profile photo",
-  credential: "Proof of PhD status (university email or document)",
-  cv: "Your CV",
+  universityEmail: "Verifying your university email",
+  transcript: "Your PhD transcript",
+  degreeCertificate: "Your PhD certificate",
+  cv: "Your CV or resume",
   workAuthorized: "US work authorization question",
   agreeTerms: "Agreeing to the Mentor Guidelines",
   consentBackgroundCheck: "Consent to a background check",
   password: "A password (at least 6 characters)",
 };
+
+const docBox = { border: "1px solid #e4e0d5", borderRadius: 12, padding: 16, marginBottom: 12 };
+const docTitle = { fontSize: 15, margin: 0 };
+const docHelp = { fontSize: 13, color: "#5f675b", margin: "4px 0 10px" };
 
 // Warm Practice (Figma) style: sage cards with white inputs, pill buttons.
 const card = {
@@ -366,6 +372,7 @@ export default function MentorApplication() {
   const editable = status === "started" || status === "changes_requested";
   const missing = app.missing || [];
   const stepMissing = (i) => STEPS[i].fields.some((f) => missing.includes(f));
+  const isPhdStudent = app.mentorType === "phd_student";
 
   return (
     <div style={{ minHeight: "100vh", background: "#f9f6f0" }}>
@@ -481,46 +488,67 @@ export default function MentorApplication() {
                 {step === 1 && (
                   <>
                     <h2 style={{ ...serif, fontSize: "1.6rem", lineHeight: 1.2, margin: "0 0 14px" }}>Credentials</h2>
-                    <p style={{ color: "#5f675b", fontSize: 14, margin: "-6px 0 18px" }}>
-                      Two things: proof that you're a PhD student or above, and your CV. Documents are private - only our review team sees them.
-                    </p>
-                    <h3 style={{ fontSize: 16, margin: "20px 0 8px" }}>1. Proof of PhD status <span style={hint}>(either option)</span></h3>
-                    <div style={{ border: "1px solid #e4e0d5", borderRadius: 12, padding: 16, marginBottom: 12 }}>
-                      <strong style={{ fontSize: 14 }}>Option A - verify your university email</strong>
-                      <span style={{ fontSize: 13, color: "#5f675b" }}> (fastest)</span>
-                      {app.workEmailVerified ? (
-                        <p style={{ color: "#52654e", fontWeight: 600, fontSize: 14, margin: "10px 0 0" }}>✓ {app.workEmail} is verified</p>
-                      ) : (
-                        <>
-                          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-                            <input
-                              type='email'
-                              style={{ ...input, marginBottom: 0, flex: "1 1 220px" }}
-                              value={uniEmail}
-                              onChange={(e) => setUniEmail(e.target.value)}
-                              placeholder='you@university.edu'
-                            />
-                            <button style={secondaryBtn} disabled={busy || !uniEmail.trim()} onClick={sendUniversityEmail}>
-                              Send link
-                            </button>
+                    {!app.mentorType ? (
+                      <Notice color='#2a352c' bg='#ece5d9'>
+                        Choose your current role in step 1 first - what we need depends on whether you're a PhD student or already hold a PhD.
+                      </Notice>
+                    ) : (
+                      <>
+                        <p style={{ color: "#5f675b", fontSize: 14, margin: "-6px 0 18px" }}>
+                          {isPhdStudent
+                            ? "As a PhD student, we need three things: your verified university email, your transcript and your CV."
+                            : "As a PhD holder, we need two things: your PhD certificate and your CV."}{" "}
+                          Documents are private - only our review team sees them.
+                        </p>
+                        {isPhdStudent ? (
+                          <>
+                            <div style={docBox}>
+                              <h3 style={docTitle}>1. Verify your university email</h3>
+                              {app.workEmailVerified ? (
+                                <p style={{ color: "#52654e", fontWeight: 600, fontSize: 14, margin: "10px 0 0" }}>✓ {app.workEmail} is verified</p>
+                              ) : (
+                                <>
+                                  <p style={docHelp}>Your current university address, e.g. you@university.edu. We'll email you a link to confirm it.</p>
+                                  <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+                                    <input
+                                      type='email'
+                                      style={{ ...input, marginBottom: 0, flex: "1 1 220px" }}
+                                      value={uniEmail}
+                                      onChange={(e) => setUniEmail(e.target.value)}
+                                      placeholder='you@university.edu'
+                                    />
+                                    <button style={secondaryBtn} disabled={busy || !uniEmail.trim()} onClick={sendUniversityEmail}>
+                                      Send link
+                                    </button>
+                                  </div>
+                                  {(uniEmailSent || app.workEmail) && (
+                                    <p style={{ fontSize: 13, color: "#5f675b", margin: "8px 0 0" }}>
+                                      We sent a link to {app.workEmail || uniEmail}. Click it, then come back here - this page updates on its own.
+                                    </p>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                            <div style={docBox}>
+                              <h3 style={docTitle}>2. Your transcript</h3>
+                              <p style={docHelp}>Your PhD program transcript. An unofficial copy or a phone photo is fine. PDF or image, up to 10 MB.</p>
+                              <FileField title='' current={app.transcriptURL} accept='application/pdf,image/*' busy={busy} onUpload={(f) => upload("transcript", f)} />
+                            </div>
+                          </>
+                        ) : (
+                          <div style={docBox}>
+                            <h3 style={docTitle}>1. Your PhD certificate</h3>
+                            <p style={docHelp}>Your PhD diploma or degree certificate. A scan or phone photo is fine. PDF or image, up to 10 MB.</p>
+                            <FileField title='' current={app.degreeCertificateURL} accept='application/pdf,image/*' busy={busy} onUpload={(f) => upload("degree-certificate", f)} />
                           </div>
-                          {(uniEmailSent || app.workEmail) && (
-                            <p style={{ fontSize: 13, color: "#5f675b", margin: "8px 0 0" }}>
-                              We sent a link to {app.workEmail || uniEmail}. Click it, then come back here - this page updates on its own.
-                            </p>
-                          )}
-                        </>
-                      )}
-                    </div>
-                    <div style={{ border: "1px solid #e4e0d5", borderRadius: 12, padding: 16, marginBottom: 20 }}>
-                      <strong style={{ fontSize: 14 }}>Option B - upload a document</strong>
-                      <p style={{ fontSize: 13, color: "#5f675b", margin: "4px 0 10px" }}>
-                        An enrollment letter, transcript, or PhD diploma. A phone photo is fine. PDF or image, up to 10 MB.
-                      </p>
-                      <FileField title='' current={app.credentialURL} accept='application/pdf,image/*' busy={busy} onUpload={(f) => upload("credential", f)} />
-                    </div>
-                    <h3 style={{ fontSize: 16, margin: "0 0 8px" }}>2. Your CV</h3>
-                    <FileField title='' help='PDF preferred, up to 10 MB.' current={app.cvURL} accept='application/pdf,image/*' busy={busy} onUpload={(f) => upload("cv", f)} />
+                        )}
+                        <div style={docBox}>
+                          <h3 style={docTitle}>{isPhdStudent ? "3" : "2"}. Your CV or resume</h3>
+                          <p style={docHelp}>PDF preferred, up to 10 MB.</p>
+                          <FileField title='' current={app.cvURL} accept='application/pdf,image/*' busy={busy} onUpload={(f) => upload("cv", f)} />
+                        </div>
+                      </>
+                    )}
                   </>
                 )}
 
